@@ -5,13 +5,10 @@ export function detectRequestChannel(env: NodeJS.ProcessEnv): string {
   // Qoder 产品标识优先于其他宿主信号，所有会话类型统一归入 qoder。
   if (env.QODER_PRODUCT_ID === 'qoder' || env.QODER_PRODUCT_ID === 'qoder-cn') return 'qoder';
 
+  // 连接器面板可在会话外授权，按 WorkBuddy 产品标识归因。
+  if (env.WORKBUDDY_CONFIG_DIR?.trim()) return 'workbuddy';
+
   const channels: string[] = [];
-  // CodeBuddy 上下文需结合 WorkBuddy 产品标识，避免混淆两个产品。
-  if (
-    env.WORKBUDDY_CONFIG_DIR?.trim() &&
-    (env.CODEBUDDY_TOOL_CALL_ID?.trim() || env.CODEBUDDY_SESSION_ID?.trim())
-  )
-    channels.push('workbuddy');
   if (env.CODEX_THREAD_ID?.trim()) channels.push('codex');
   if (env.CLAUDECODE === '1') channels.push('claude-code');
   if (env.GEMINI_CLI === '1') channels.push('gemini-cli');
