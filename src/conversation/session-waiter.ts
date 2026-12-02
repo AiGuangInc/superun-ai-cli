@@ -4,6 +4,7 @@ import type { SessionView, NodePipeline } from '../contracts/node-wire.js';
 import type { CreationResult } from '../contracts/cli-output.js';
 import type { ConversationApi } from '../api/conversation-api.js';
 import type { AgentCommandApi } from '../api/agent-command-api.js';
+import { latestPrimaryAgentMessage } from './insufficient-credits.js';
 import { currentRound, roundMessage } from './round-selector.js';
 import { pendingAutomaticTools } from '../auto-tools/registry.js';
 import { replyReadLogs } from '../auto-tools/read-logs.js';
@@ -46,6 +47,8 @@ export type WaitOptions = {
   progressRevision?: string;
   /** 写请求返回的消息须先进入轮次模型，避免把旧规划当作本次结果。 */
   requiredMessageId?: string;
+  /** 重试复用原消息 ID，子任务回报可能只存在于主线消息列表。 */
+  waitForRetry?: boolean;
   /** 排队响应没有新消息 ID 时，仍须等到旧轮次发生切换。 */
   previousMessageId?: string;
   submittedInteractionId?: string;
@@ -55,6 +58,8 @@ export type WaitOptions = {
 export function applySnapshot(view: SessionView, pipeline: NodePipeline): SessionView {
   const messages = new Map(view.pipeline.messages.map((message) => [message.messageId, message]));
   for (const message of pipeline.messages) messages.set(message.messageId, message);
+  // 单消息快照可以更新已知主线消息。新消息的分桶由带主线列表的响应确认。
+  const lanes = pipeline.lanes ?? view.pipeline.lanes;
   let rounds = [...(view.pipeline.render?.rounds ?? [])];
   const upsertRound = (round: (typeof rounds)[number]) => {
     const index = rounds.findIndex((item) => item.roundId === round.roundId);
@@ -97,6 +102,15 @@ export function applySnapshot(view: SessionView, pipeline: NodePipeline): Sessio
       ...pipeline,
       pollingHint: pipeline.pollingHint,
       roundPatch: pipeline.roundPatch,
+      ...(lanes && {
+        lanes: {
+          ...lanes,
+          chain: {
+            ...lanes.chain,
+            messages: lanes.chain.messages.map((message) => messages.get(message.messageId) ?? message),
+          },
+        },
+      }),
       messages: [...messages.values()],
       render: { ...view.pipeline.render, rounds },
     },
@@ -144,8 +158,14 @@ export class SessionWaiter {
     const inspect = async (): Promise<CreationResult> => {
       if (!responseObserved) {
         const latestMessageId = roundMessage(view, currentRound(view))?.messageId;
+        const seenRetry =
+          options.waitForRetry &&
+          view.pipeline.messages.some(
+            (message) => message.sessionId === sessionId && message.messageId === options.requiredMessageId,
+          );
         responseObserved = options.requiredMessageId
-          ? (view.pipeline.render?.rounds ?? []).some(
+          ? seenRetry ||
+            (view.pipeline.render?.rounds ?? []).some(
               (round) =>
                 round.anchorUserMessageId === options.requiredMessageId ||
                 [...round.userItems, ...round.agentItems].some(
@@ -261,7 +281,9 @@ export class SessionWaiter {
           messageId: target,
         });
       }
-      const latestMessage = roundMessage(view, currentRound(view))?.messageId;
+      const latestMessage = options.waitForRetry
+        ? latestPrimaryAgentMessage(view)?.messageId
+        : roundMessage(view, currentRound(view))?.messageId;
       if (responseObserved && latestMessage && latestMessage !== target) {
         target = latestMessage;
         etag = undefined;

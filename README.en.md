@@ -165,7 +165,7 @@ superun-ai
 │   ├── state <sessionId>                                         # Inspect the task and interactions
 │   ├── wait <sessionId>                                          # Wait for input or a task result
 │   ├── stop <sessionId>                                          # Stop the remote task
-│   ├── retry <sessionId> <messageId>                             # Retry the original failed task after recharging
+│   ├── retry <sessionId> [messageId]                             # Retry the latest failed main task
 │   ├── style                                                     # Manage creative styles
 │   │   ├── generate <sessionId>                                  # Generate style candidates
 │   │   ├── list <sessionId>                                      # List style batches
@@ -521,16 +521,16 @@ Use the actual report `sourceMessageId` for follow-ups. Display the returned fin
 When a request or running task fails because of insufficient credits, open [superun.ai](https://superun.ai) to recharge, then reply “Retry”. The CLI does not retry automatically while waiting for the user.
 
 - A rejected request: repeat the original operation with its original input after recharging; do not retry an earlier completed message.
-- A failed running task: use the returned `RECHARGE_AND_RETRY` command. It checks the balance and calls Glow's existing retry API for the current failed message. Completed, running, or stale messages are rejected.
+- A failed running task: use the returned `RECHARGE_AND_RETRY` command. It checks the balance and calls Glow's existing retry API for the current failed message. If the latest task is running or complete, the CLI reports its status.
 - Owner or team balance failures require funding the corresponding account. Member monthly/total quota failures require an administrator to adjust the quota.
 
 ```bash
-superun-ai chat retry <sessionId> <messageId>
-superun-ai chat retry <sessionId> <messageId> --no-wait
-superun-ai chat retry <sessionId> <messageId> --timeout 120
+superun-ai chat retry <sessionId>
+superun-ai chat retry <sessionId> --no-wait
+superun-ai chat retry <sessionId> --timeout 120
 ```
 
-Use the actual failed agent message ID from `nextActions.command`, not a user message ID or a style `choiceId`. Retry waits for the result by default. With `--no-wait`, follow the returned guidance to check progress after the request is accepted. Failed style candidates use `chat style retry <sessionId> <choiceId>` instead.
+Older commands can still pass a message ID. The CLI selects the latest main task at execution time. Retry waits for the result by default. With `--no-wait`, follow the returned guidance to check progress after the request is accepted. Failed style candidates use `chat style retry <sessionId> <choiceId>` instead.
 
 ## Styles, plugins, and publishing
 
