@@ -299,8 +299,8 @@ export async function cloneResult(
               ? {
                   action: 'RETRY',
                   requiresUserInput: true,
-                  instruction: '核对失败原因后，可重试原搬家任务。',
-                  command: [...chat, 'retry', sessionId, retryMessageId, '--no-wait'],
+                  instruction: '核对失败原因后，可重试当前主线任务。',
+                  command: [...chat, 'retry', sessionId, '--no-wait'],
                 }
               : linkAction('打开项目查看异常或中断详情。')),
       ],

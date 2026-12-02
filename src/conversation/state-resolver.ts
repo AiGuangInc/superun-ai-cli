@@ -79,11 +79,12 @@ export function resolveState(
     return result;
   }
   if (view.session.status === -1 || errorType || round?.status === 'failed') {
+    const retryMessageId = retryableMainMessage(view);
     throw new CliError('BUSINESS_ERROR', '创作任务执行失败', {
       sessionId: result.sessionId,
-      messageId: result.messageId,
+      messageId: retryMessageId ?? result.messageId,
       errorType,
-      retryMessageId: retryableMainMessage(view),
+      retryMessageId,
       creditSource: 'execution',
       ...(result.interactions.length ? { interactions: result.interactions } : {}),
     });

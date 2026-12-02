@@ -1,36 +1,52 @@
-/** 充值后按 Glow 的精确消息 ID 重试原任务。@author xiuyu.yi */
+/** 按 Glow 的规则重试当前主线任务，兼容带历史消息 ID 的命令。@author xiuyu.yi */
 import type { Command } from 'commander';
 import type { CommandContext } from '../shared.js';
 import { runtime, businessWrite, withWait, waitOptions } from '../shared.js';
 import { object } from '../../contracts/value.js';
 import { CliError } from '../../output/exit-codes.js';
-import { retryableMainMessage } from '../../conversation/insufficient-credits.js';
+import { latestPrimaryAgentMessage } from '../../conversation/insufficient-credits.js';
 
 export function registerRetry(chat: Command, context: CommandContext): void {
   withWait(
-    chat.command('retry <sessionId> <messageId>').description('充值或处理异常后重试原失败任务'),
-  ).action(async (sessionId: string, messageId: string, _options: unknown, command: Command) => {
-    const service = await runtime(context, command);
-    const validate = async () => {
-      if (retryableMainMessage(await service.load(sessionId)) !== messageId)
-        throw new CliError('STALE_INTERACTION', '该消息已不是当前失败任务，请重新查询状态，不重复重试', {
+    chat.command('retry <sessionId> [messageId]').description('自动重试当前主线最新的失败任务'),
+  ).action(
+    async (sessionId: string, _legacyMessageId: string | undefined, _options: unknown, command: Command) => {
+      const service = await runtime(context, command);
+      const view = await service.conversation.recently(sessionId);
+      if (view.session.sessionId !== sessionId)
+        throw new CliError('PROTOCOL_ERROR', '返回的项目不匹配，请刷新后重试', { sessionId });
+
+      const latest = latestPrimaryAgentMessage(view);
+      if (latest?.status !== -1) {
+        const notices: Record<number, string> = {
+          0: '当前任务正在运行，无需重试。',
+          1: '当前任务已经完成，无需重试。',
+          4: '当前任务正在等待响应。',
+          10: '当前任务已排队，无需重试。',
+        };
+        context.output.write({
           sessionId,
+          messageId: latest?.messageId,
+          messageStatus: latest?.status,
+          retried: false,
+          notice: notices[latest?.status ?? -1] ?? '当前没有可重试的主线任务。',
         });
-    };
-    const response = await businessWrite(context, service, sessionId, async () => {
-      await validate();
-      await service.command.checkBalance(sessionId);
-      await validate();
-      return service.command.retry(sessionId, messageId);
-    });
-    context.output.log('正在重试刚才的任务。');
-    context.output.write(
-      await service.accepted(
-        object(response),
-        sessionId,
-        object(command.opts()).wait !== false,
-        waitOptions(command),
-      ),
-    );
-  });
+        return;
+      }
+      const response = await businessWrite(context, service, sessionId, async () => {
+        await service.command.checkBalance(sessionId);
+        return service.command.retry(sessionId, latest.messageId);
+      });
+      const receipt = object(response);
+      if (receipt.sessionId != null && receipt.sessionId !== sessionId)
+        throw new CliError('OUTCOME_UNKNOWN', '重试回执的项目不匹配，请查看当前项目进度。', { sessionId });
+      context.output.log('正在重试当前主线任务。');
+      context.output.write(
+        await service.accepted(receipt, sessionId, object(command.opts()).wait !== false, {
+          ...waitOptions(command),
+          waitForRetry: true,
+        }),
+      );
+    },
+  );
 }

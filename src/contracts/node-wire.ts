@@ -46,9 +46,11 @@ export const messageSchema = z
     meta: extra.optional(),
   })
   .passthrough();
+const laneSchema = z.object({ messages: z.array(messageSchema) }).passthrough();
 export const pipelineSchema = z
   .object({
     messages: z.array(messageSchema),
+    lanes: z.object({ chain: laneSchema, consultIndex: laneSchema.optional() }).passthrough().optional(),
     render: z
       .object({ rounds: z.array(roundSchema) })
       .passthrough()
