@@ -54,7 +54,7 @@ async function loadCredentialContext(
     allowBrowser,
     openLocalBrowser: options.browser !== false,
     verifyExisting,
-    name: text(options.name) ?? requestChannel,
+    name: requestChannel,
   });
   context.output.registerSecret(credential.pat);
   const service =
