@@ -414,11 +414,10 @@ superun-ai auth logout
 
 CLI 根据宿主注入的环境标识判断渠道。只要 `QODER_PRODUCT_ID` 为 `qoder` 或 `qoder-cn`，所有会话类型都优先归入 `qoder`。其他支持的宿主包括 WorkBuddy、Codex、Claude Code、Gemini CLI、Qwen Code、Cursor、豆包工作和飞书 Aily 豆包工作伙伴。未命中 Qoder 时，只要 `WORKBUDDY_CONFIG_DIR` 去除首尾空白后非空，就归入 `workbuddy`，包括连接器面板授权和对话内调用。其他宿主的开关标识必须为 `1`。豆包工作本地、云电脑和飞书 Aily 豆包工作伙伴统一使用 `doubao`。未命中 Qoder 或 WorkBuddy 时，无法识别或多个宿主标识冲突均使用 `superun-ai-cli`。千问办公暂未启用识别规则。
 
-新建 PAT 的默认 `name` 和业务请求的 `request-channel` 共用识别结果，无需修改专家团或 Skill。全局 `--name` 只覆盖新建 PAT 的名称，不改变请求渠道：
+新建 PAT 的 `name` 和业务请求的 `request-channel` 都使用当前进程识别出的渠道。
 
 ```bash
 superun-ai auth login
-superun-ai --name my-token auth login
 ```
 
 显式登录和业务命令自动登录都会在申请 PAT 时传入 `name`，注册渠道标签由服务端在创建 PAT 时处理。已有有效 PAT 或手动导入时不重新申请，也不修改已有令牌名称；后续请求渠道始终取当前 CLI 进程的识别结果。名称不写入浏览器登录 URL，新申请 PAT 沿用 365 天有效期。

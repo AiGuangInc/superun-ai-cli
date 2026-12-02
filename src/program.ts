@@ -1,6 +1,6 @@
 /** 命令树与公共选项。@author xiuyu.yi */
 import { registerWorkspace } from './commands/workspace.js';
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { COMMAND_NAME, PACKAGE_VERSION } from './config/constants.js';
 import type { CommandContext } from './commands/shared.js';
 import { requireCredentials, rememberExplicitSession } from './commands/shared.js';
@@ -37,7 +37,7 @@ export function createProgram(
     .version(PACKAGE_VERSION)
     .option('--endpoint <URL>', 'API 地址')
     .option('--locale <language>', '回复语言', 'zh-CN')
-    .option('--name <name>', '新建 PAT 的名称（默认识别宿主，未知时为 superun-ai-cli）')
+    .addOption(new Option('--name <name>').hideHelp())
     .exitOverride()
     .configureOutput({ writeErr: () => undefined });
   program.hook('preAction', async (_root, action) => {

@@ -386,11 +386,10 @@ superun-ai auth logout
 
 The CLI detects its host from injected environment markers. A `QODER_PRODUCT_ID` of `qoder` or `qoder-cn` takes precedence and selects the `qoder` channel for any session type. Other supported hosts include WorkBuddy, Codex, Claude Code, Gemini CLI, Qwen Code, Cursor, Doubao Work, and Feishu Aily. After the Qoder check, a nonblank `WORKBUDDY_CONFIG_DIR` selects `workbuddy` for both connector authorization and in-session calls. Flag markers for other hosts must equal `1`. Doubao Work local and cloud environments and Feishu Aily share the `doubao` channel. When neither the Qoder nor the WorkBuddy rule matches, missing or conflicting host markers fall back to `superun-ai-cli`. Qianwen Work detection is not enabled yet.
 
-The default name for a new PAT and the `request-channel` header on business requests share this detection result. Expert teams and Skills need no changes. The global `--name` option only overrides the new PAT's name, not the request channel:
+New PATs use the channel detected for the current process as their name. Business requests use the same value for the `request-channel` header.
 
 ```bash
 superun-ai auth login
-superun-ai --name my-token auth login
 ```
 
 Explicit and automatic login send `name` when requesting a PAT; the server handles registration-channel tags during PAT creation. Reusing a valid PAT or manually importing a PAT does not request another PAT or rename an existing token. Subsequent requests use the channel detected for the current CLI process. The browser login URL does not include the name, and new PATs retain the existing 365-day validity period.
